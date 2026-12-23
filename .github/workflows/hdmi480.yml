@@ -1,0 +1,48 @@
+name: Atomiswave HDMI 480p
+on:
+  push:
+    branches: [atomiswave-hdmi480]
+permissions:
+  contents: read
+concurrency:
+  group: hdmi480
+  cancel-in-progress: true
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [22, 1, 2, 3, 4, 5, 6, 7]
+    name: semilla ${{ matrix.seed }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Quartus 17.0.2
+        run: |
+          set -o pipefail
+          docker run --rm -v "$PWD":/project -w /project --entrypoint /opt/intelFPGA_lite/quartus/bin/quartus_sh \
+            theypsilon/quartus-lite-c5:17.0.2.docker1 -t tools/build_hdmi480.tcl ${{ matrix.seed }} 2>&1 | tee compilacion.log | grep -vE '^ *Info' 
+          sudo chown -R "$USER" .
+          test -f hdmi480_seeds/seed${{ matrix.seed }}.sta.summary
+      - name: Resumen
+        if: always()
+        run: |
+          {
+            echo "### Semilla ${{ matrix.seed }}"
+            echo '```'
+            grep -E '^seed |timing met|no seed' compilacion.log || true
+            grep -E '^ *Error' compilacion.log | head -20 || true
+            cat hdmi480_seeds/*.fit.summary 2>/dev/null || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: semilla-${{ matrix.seed }}
+          path: |
+            hdmi480_seeds/
+            compilacion.log
+            output_files/*.rpt
+            AtomiswaveHDMI_*.rbf
+          if-no-files-found: warn
