@@ -1,0 +1,80 @@
+name: Naomi HDMI 720p
+on:
+  push:
+    branches: [naomi-hdmi]
+permissions:
+  contents: read
+concurrency:
+  group: naomi-hdmi
+  cancel-in-progress: true
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [5, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    name: semilla ${{ matrix.seed }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Quartus 17.0.2
+        run: |
+          set -o pipefail
+          docker run --rm -v "$PWD":/project -w /project --entrypoint /opt/intelFPGA_lite/quartus/bin/quartus_sh \
+            theypsilon/quartus-lite-c5:17.0.2.docker1 -t tools/build_hdmi480.tcl ${{ matrix.seed }} 2>&1 | tee compilacion.log | grep -vE '^ *Info' 
+          sudo chown -R "$USER" .
+          test -f hdmi480_seeds/seed${{ matrix.seed }}.sta.summary
+      - name: Resumen
+        if: always()
+        run: |
+          {
+            echo "### Semilla ${{ matrix.seed }}"
+            echo '```'
+            grep -E '^seed |timing met|no seed' compilacion.log || true
+            grep -E '^ *Error' compilacion.log | head -20 || true
+            cat hdmi480_seeds/*.fit.summary 2>/dev/null || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: semilla-${{ matrix.seed }}
+          path: |
+            hdmi480_seeds/
+            compilacion.log
+            output_files/*.rpt
+            NaomiHDMI_*.rbf
+          if-no-files-found: warn
+
+  elegir:
+    needs: compilar
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: s
+      - name: Elegir la semilla con mas margen
+        run: |
+          best=""; bs=-99
+          for d in s/semilla-*; do
+            rbf=$(find "$d" -maxdepth 1 -name 'NaomiHDMI_*.rbf' | head -1)
+            sl=$(sed -n 's/^seed .*worst slack \(.*\) ns$/\1/p' "$d/compilacion.log" | head -1)
+            echo "$d ${sl:-error} ${rbf:+cumple}" | tee -a elegidas.txt "$GITHUB_STEP_SUMMARY"
+            if [ -n "$rbf" ] && awk "BEGIN{exit !($sl > $bs)}"; then best="$d"; bs="$sl"; fi
+          done
+          mkdir -p out/informes; cp elegidas.txt out/informes/
+          if [ -n "$best" ]; then
+            mkdir -p out/_Arcade/cores out/_Arcade/_Naomi
+            cp "$best"/NaomiHDMI_*.rbf out/_Arcade/cores/
+            cp -r mra/_HDMI out/_Arcade/_Naomi/_HDMI
+          else
+            best=$(find s -maxdepth 1 -name 'semilla-*' | sort | head -1)
+          fi
+          cp -r "$best"/. out/informes/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NaomiHDMI-720p
+          path: out
