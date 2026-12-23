@@ -60,7 +60,14 @@ module tb480_top (
 		.vs_in(vs3), .de_in(de3), .dout(d4), .hs_out(hs4), .vs_out(vs4), .de_out(de4));
 	wire [23:0] d5;
 	wire hs5, vs5, de5, ckh, ckl;
+`ifdef AW_HDMI720
+	logic [26:0] h720;                  // (as sys_top.v)
+	always_ff @(posedge clk) h720 <= {hs4, vs4, de4, d4};
+	assign {hs5, vs5, de5, d5} = h720;
+	assign {ckh, ckl} = 2'b01;
+`else
 	hdmi480_out u_out (.clk, .ce(ce2), .d_in(d4), .hs_in(hs4), .vs_in(vs4), .de_in(de4), .d(d5), .hs(hs5), .vs(vs5), .de(de5), .ck_h(ckh), .ck_l(ckl));
+`endif
 	always_ff @(posedge clk) begin tx_d <= de5 ? ~d5 : d5; tx_hs <= hs5; tx_vs <= vs5; tx_de <= de5; tx_h <= ckh; tx_l <= ckl; end
 endmodule
 `default_nettype wire

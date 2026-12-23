@@ -1,7 +1,11 @@
 # Salida HDMI 480p sin escalador (`AW_HDMI480`)
 
 Prototipo sobre el commit `407d26a` de decoryah/Arcade-Atomiswave_MiSTer (20261218). GPLv3, como el original.
-**Estado: simulado; no compilado con Quartus ni probado en una placa.**
+**Estado (2026-12-23):** la primera versión, de 720x480p, cumple timing y funciona en una MiSTer real.
+
+**Salida actual: 1280x720p a 59,94 Hz** (`AW_HDMI720`, 1755x770 puntos a 81 MHz), con la imagen 4:3 de 960x720 en el
+centro de un cuadro 16:9: a 720x480 las pantallas panorámicas la estiraban. Sin esa macro sale 720x480p, como se
+describe más abajo. `rtl/aw720_scanout.sv` hace la ampliación x1,5.
 
 ## Compilar
 
@@ -24,10 +28,10 @@ La build de CRT del autor sigue igual: `Atomiswave.qpf`.
 
        [AtomiswaveHDMI]
        direct_video=0
-       video_mode=2
+       video_mode=1280,110,40,325,720,5,5,40,81000,+hsync,+vsync
        vsync_adjust=0
 
-   `video_mode=2` (720x480, 27 MHz) es obligatorio: el core no escala, y Main_MiSTer usa ese valor para decir al
+   Ese `video_mode` (en la build de 480p, `video_mode=2`) es obligatorio: el core no escala, y Main_MiSTer usa ese valor para decir al
    chip HDMI qué modo sale y con qué polaridad.
 
 **Aviso:** la salida analógica también pasa a 31 kHz. No conectes a ella un monitor que solo admita 15 kHz.
@@ -54,4 +58,4 @@ Todo está detrás de la macro `AW_HDMI480`.
 
 ## Simulación
 
-`sim/hdmi480/run.sh <light|heavy|heavyfull|flip|copy> [fotogramas] [carga]` (Verilator 5).
+`sim/hdmi480/run.sh <light|heavy|heavyfull|flip|copy> [fotogramas] [carga] [retraso]`, con `P480=1` para la build de 480p (Verilator 5).

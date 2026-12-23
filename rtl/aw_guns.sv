@@ -149,18 +149,34 @@ module aw_guns (
         reg [11:0] t;
         begin t = {v, 4'd0} - {4'd0, v}; y240 = t[11:4]; end
     endfunction
+`ifdef AW_HDMI720
+    localparam [10:0] KX = 11'd107;
+`else
+    localparam [10:0] KX = 11'd40;
+`endif
     reg  [10:0] kx0, kx1;
     reg  [9:0]  ky0, ky1;
     always @(posedge clk) begin
 `ifdef AW_HDMI480
         // the 480p stream: 720 dots a line, the picture's 640 from the 41st on
-        kx0 <= 11'd13 - 11'd40 - {1'b0, x640(vx0)}; kx1 <= 11'd13 - 11'd40 - {1'b0, x640(vx1)};
+        // (720p: `ce` counts two of every three dots, 107 before the picture)
+        kx0 <= 11'd13 - KX - {1'b0, x640(vx0)}; kx1 <= 11'd13 - KX - {1'b0, x640(vx1)};
 `else
         kx0 <= 11'd13 - {1'b0, x640(vx0)}; kx1 <= 11'd13 - {1'b0, x640(vx1)};
 `endif
         ky0 <= 10'd6 - {2'd0, y240(vy0)};  ky1 <= 10'd6 - {2'd0, y240(vy1)};
     end
-`ifdef AW_HDMI480
+`ifdef AW_HDMI720
+    reg  [1:0] v3;                      // 720 lines: three a field's line
+    reg  [8:0] vl;
+    always @(posedge clk) if (ce) begin
+        if (vblank) begin v3 <= 2'd0; vl <= 9'd0; end
+        else if (hblank && !hbl_l && act_l) begin
+            v3 <= (v3 == 2'd2) ? 2'd0 : v3 + 2'd1;
+            if (v3 == 2'd2) vl <= vl + 9'd1;
+        end
+    end
+`elsif AW_HDMI480
     wire [8:0] vl = {1'b0, vc[8:1]};    // 480 lines: two a field's line
 `else
     wire [8:0] vl = vc;

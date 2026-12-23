@@ -46,3 +46,35 @@ jobs:
             output_files/*.rpt
             AtomiswaveHDMI_*.rbf
           if-no-files-found: warn
+
+  elegir:
+    needs: compilar
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: s
+      - name: Elegir la semilla con mas margen
+        run: |
+          best=""; bs=-99
+          for d in s/semilla-*; do
+            rbf=$(find "$d" -maxdepth 1 -name 'AtomiswaveHDMI_*.rbf' | head -1)
+            sl=$(sed -n 's/^seed .*worst slack \(.*\) ns$/\1/p' "$d/compilacion.log" | head -1)
+            echo "$d ${sl:-error} ${rbf:+cumple}" | tee -a elegidas.txt "$GITHUB_STEP_SUMMARY"
+            if [ -n "$rbf" ] && awk "BEGIN{exit !($sl > $bs)}"; then best="$d"; bs="$sl"; fi
+          done
+          mkdir -p out/informes; cp elegidas.txt out/informes/
+          if [ -n "$best" ]; then
+            mkdir -p out/_Arcade/cores out/_Arcade/_Atomiswave
+            cp "$best"/AtomiswaveHDMI_*.rbf out/_Arcade/cores/
+            cp -r mra/_HDMI out/_Arcade/_Atomiswave/_HDMI
+          else
+            best=$(find s -maxdepth 1 -name 'semilla-*' | sort | head -1)
+          fi
+          cp -r "$best"/. out/informes/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AtomiswaveHDMI-720p
+          path: out

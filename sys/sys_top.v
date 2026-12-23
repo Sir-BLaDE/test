@@ -1275,12 +1275,20 @@ wire hdmi_tx_clk;
 	// Atomiswave 480p build: 27 MHz dots with a 27 MHz clock (rtl/hdmi480_out.sv), instead of direct video's
 	wire [23:0] h480_d;
 	wire        h480_hs, h480_vs, h480_de, h480_ckh, h480_ckl;
+`ifdef AW_HDMI720
+	// 720p: a dot every clock; the clock pin has direct video's inverted clock, its edge in the dot's middle
+	reg [26:0] h720;
+	always @(posedge clk_vid) h720 <= {vga_hs_osd, vga_vs_osd, vga_de_osd, vga_data_osd};
+	assign {h480_hs, h480_vs, h480_de, h480_d} = h720;
+	assign {h480_ckh, h480_ckl} = 2'b01;
+`else
 	hdmi480_out hdmi480_out
 	(
 		.clk(clk_vid), .ce(ce_pix),
 		.d_in(vga_data_osd), .hs_in(vga_hs_osd), .vs_in(vga_vs_osd), .de_in(vga_de_osd),
 		.d(h480_d), .hs(h480_hs), .vs(h480_vs), .de(h480_de), .ck_h(h480_ckh), .ck_l(h480_ckl)
 	);
+`endif
 `endif
 
 altddio_out

@@ -260,7 +260,11 @@ module holly_pvr
 	// when all of it is drawn: a 480p frame shows the rows of both parities at once, and would show two pictures mixed.
 	logic        ce_spg, fb_bk, fb_half;
 	wire  [25:0] fb_draw = fb_bk ? FB1_BASE : FB_BASE;
+`ifdef AW_HDMI720
+	aw720_scanout u_scan (
+`else
 	aw480_scanout u_scan (
+`endif
 		.clk, .rst(rst_video), .fb_base(fb_bk ? FB_BASE : FB1_BASE), .half(fb_half), .flip, .vbl_start, .fld, .late(sc_late),
 		.ce_spg, .ce_pix, .hblank, .vblank, .hsync, .vsync, .rgb(sc_rgb),
 		.mem_rd(m_rd[0]), .mem_addr(m_addr[0]), .mem_burst(m_burst[0]), .mem_busy(m_busy[0]), .mem_rvalid(m_rvalid[0]),
@@ -1140,7 +1144,9 @@ module holly_pvr
 	// a render to texture's parity: between blanks, before a parity left over
 	wire  go_r = !vbl_start && !rendering && !c_start && rtt_need != 2'b00 && !snap_busy && !pal_busy;
 `ifdef AW_HDMI480
-	wire  go_ahead = (!have_pend || fits || swap) && !rend_q;   // (`fits` knows the last drawing's time a clock later)
+	// Never otherwise begun, a picture waiting or not: drawn into the blank they would hold the next picture back a frame
+	// (a game asking for it at 60% of the frame fell from 60 to 30 pictures a second). Too slow for `fits` ever: at the blank
+	wire  go_ahead = (fits || swap || (!have_pend && vt < FRAME_MARGIN)) && !rend_q;   // (`fits` knows the last drawing's time a clock later)
 `else
 	wire  go_ahead = !have_pend;
 `endif

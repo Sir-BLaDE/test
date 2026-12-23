@@ -396,13 +396,21 @@ assign AUDIO_R = audio_r;
 // room they took: the debug builds' register log, AW_DBGLOG, shows what the overlay did)
 // the guns' crosshairs (OSD) over the picture
 wire [23:0] gun_rgb;
+`ifdef AW_HDMI720
+// 720p's 960 dots are the picture's 640: the crosshair counts two of every three
+reg  [1:0] gun_n;
+always @(posedge clk_sys) gun_n <= (hblank || gun_n == 2'd2) ? 2'd0 : gun_n + 2'd1;
+wire       gun_ce = hblank || gun_n != 2'd1;
+`else
+wire       gun_ce = ce_pix;
+`endif
 aw_guns u_guns
 (
 	.clk(clk_sys), .rst(hold | ~(gun_game | pdl_game)), .fast(pdl_game), .pos0(pdl_pos[0]), .pos1(pdl_pos[1]),
 	.joy0(joystick_0), .joy1(joystick_1), .ana0(joystick_l_analog_0), .ana1(joystick_l_analog_1), .mouse(ps2_mouse),
 	.mode0(status[48:47]), .mode1(status[50:49]), .ms_who(status[52:51]), .flip(status[14]),
 	.aim0(gun_aim[0]), .aim1(gun_aim[1]), .trig(gun_trig), .pump(gun_pump),
-	.show(gun_game ? status[46:45] : 2'b00), .ce(ce_pix), .hblank(hblank), .vblank(vblank), .rgb_in(rgb), .rgb_out(gun_rgb)
+	.show(gun_game ? status[46:45] : 2'b00), .ce(gun_ce), .hblank(hblank), .vblank(vblank), .rgb_in(rgb), .rgb_out(gun_rgb)
 );
 wire [23:0] ovl_rgb = hold ? 24'd0 : gun_rgb;
 
